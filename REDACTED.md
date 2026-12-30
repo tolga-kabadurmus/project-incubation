@@ -135,7 +135,7 @@ Some possibilities:
 
 Suggestions made by an AI model should be treated as recommendations only. So, for example, the model might indicate a section should be protected using POLICY-RISK, but this would have to be approved by appropriate processes.
 
-There may well be little benefit, and considerable cost, in running an LLM against every chunk to attempt to classify it. I would apply such an approach selectively, subject to an appropriate evaluation gate and level of detail.
+There may be little benefit, and considerable cost, in running an LLM against every chunk to attempt to classify it. I would apply such an approach selectively, subject to an appropriate evaluation gate and level of detail.
 
 4.2. Evaluation and manual intervention
 
@@ -237,7 +237,7 @@ This builds on the previous model by adding further attributes, dependent on pro
 
 In our money transfer scenario, we may wish to consider properties of the user (such as role, clearance), properties of the resource (such as amount) and properties of the action (such as type). All these may be considered in determining whether the policy applies.
 
-Clearly there are many situations where it would be desirable to use such attributes. On the other hand, I don't think there would be a desire to consider all possible properties of documents or other data as potential authorization attributes. It would be difficult and undesirable to allow an unbounded number of unknown attributes.
+Clearly there are many situations where it would be desirable to use such attributes. On the other hand, I don't think there would be a desire to consider all possible properties of documents or other data as potential authorization attributes. It would be difficult and undesirable to allow an unbounded number of uncontrolled attributes.
 
 As discussed above, for each type of resource and action, I would want to specify all the attributes that may be relevant. I don't think it would be desirable to have a separate Attribute Contract Registry.
 
