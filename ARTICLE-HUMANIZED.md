@@ -2,9 +2,9 @@
 
 This post aims to describe one possible approach to providing a “Security-Aware Document Ingestion and RAG API Pipeline at Enterprise Scale.”
 
-In an enterprise scenario, it would be unlikely that we could rely solely on the happy path. Simply breaking up and embedding all documents will generally not meet the requirements of most enterprises. At the very least, I would want the ability to apply permissions at document level, and in many cases at section, passage, or attribute level as well. That makes the task much harder for AI practitioners.
+In an enterprise scenario, it'd be unlikely that we could rely solely on the happy path. Simply breaking up and embedding all documents will generally not meet the requirements of most enterprises. At the very least, I'd want the ability to apply permissions at document level, and in many cases at section, passage, or attribute level as well. That makes the task much harder for AI practitioners.
 
-Below I outline a conceptual framework for this problem. It's not a finished product or a production reference implementation. Frankly, I have not developed this pipeline yet. When I do, I hope to share my experience and findings here.
+Below I outline a conceptual framework for this problem. It's not a finished product or a production reference implementation. Frankly, I haven't developed this pipeline yet. When I do, I hope to share my experience and findings here.
 
 Those interested only in examples of document ingestion and RAG APIs can look at [my GitHub repository](https://github.com/tolga-kabadurmus/enterprise-rag).
 
@@ -22,7 +22,7 @@ When I reduce a document ingestion and RAG pipeline to its happy path, it looks 
 
 For a proof of concept, this flow is fine. It's easy to explain and implement. The problem starts when it assumes that all the content can be treated as one shared knowledge base.
 
-I would not accept that assumption inside an enterprise.
+I wouldn't accept that assumption inside an enterprise.
 
 The same document may contain a general introduction, a restricted financial section, and a management-only appendix. Different groups may be allowed to see different passages. A user may be able to see one section but not another. A user may also lose access while a cached answer is still available.
 
@@ -30,7 +30,7 @@ The question I care about is simple: does the authorization boundary survive the
 
 document → section or passage → chunk → vector search → context assembly → answer → citation
 
-It's clearly undesirable to leave the access decision until after the content has already been passed to the LLM. Applying authorization only at document level may also expose individual sections that should not be visible.
+It's clearly undesirable to leave the access decision until after the content has already been passed to the LLM. Applying authorization only at document level may also expose individual sections that shouldn't be visible.
 
 Authorization therefore needs to be part of the overall data processing pipeline.
 
@@ -38,7 +38,7 @@ Authorization therefore needs to be part of the overall data processing pipeline
 
 ## 2. Authorization Model and Basic Terms
 
-I would advocate a policy-driven approach. Initially this could just be driven by user, group and role, with no need for more sophisticated ABAC. 
+I'd advocate a policy-driven approach. Initially this could just be driven by user, group and role, with no need for more sophisticated ABAC. 
 
 These are the terms I use in the rest of the article:
 
@@ -56,13 +56,13 @@ These are the terms I use in the rest of the article:
 
 **Explicit deny** — A specific rule that blocks access, even if another rule grants access.
 
-**Default deny** — Access is denied when there is no valid permission.
+**Default deny** — Access is denied when there's no valid permission.
 
-**Fail closed** — Access is denied when authorization data is missing, stale, invalid, or cannot be safely applied.
+**Fail closed** — Access is denied when authorization data is missing, stale, invalid, or can't be safely applied.
 
-Although fine-grained and ABAC are related, they are not equivalent. For instance, we may wish to apply different sets of policies to different chunks, which would constitute fine-grained authorization, regardless of whether any attribute values were considered.
+Although fine-grained and ABAC are related, they aren't equivalent. For instance, we may wish to apply different sets of policies to different chunks, which would constitute fine-grained authorization, regardless of whether any attribute values were considered.
 
-ABAC concerns itself with what values are considered and how. The subject may have an attribute such as "Department", the object may have "Classification" and "Security Level", and there may be others dependent on the action being performed, for example. So continuing with our example of approving funds transfers, User A may be restricted to a maximum of 100,000 and User B up to 1,000,000. This would be determined by evaluating a combination of attributes of the subject and the object, and the amount of funds involved. Analogously, User A may be granted view access to a particular chunk while User B is not.
+ABAC concerns itself with what values are considered and how. The subject may have an attribute such as "Department", the object may have "Classification" and "Security Level", and there may be others dependent on the action being performed, for example. So continuing with our example of approving funds transfers, User A may be restricted to a maximum of 100,000 and User B up to 1,000,000. This would be determined by evaluating a combination of attributes of the subject and the object, and the amount of funds involved. Analogously, User A may be granted view access to a particular chunk while User B isn't.
 
 ### Reusable access policies
 
@@ -72,7 +72,7 @@ Rather than writing a unique set of rules for every chunk, an organization may d
 - POLICY-RISK
 - POLICY-MANAGEMENT
 
-These IDs don't necessarily imply a hierarchy. There is no reason to assume that POLICY-MANAGEMENT is above POLICY-GENERAL. Their meaning is for the organization to define.
+These IDs don't necessarily imply a hierarchy. There's no reason to assume that POLICY-MANAGEMENT is above POLICY-GENERAL. Their meaning is for the organization to define.
 
 Each chunk can be assigned one or more policy IDs. The system must define whether multiple IDs mean:
 
@@ -84,7 +84,7 @@ An explicit deny at the global level should override any other combination of al
 
 ## 3. A Short Component Glossary
 
-Although I have identified these areas as having certain functions, there is no requirement to implement them as individual services.
+Although I've identified these areas as having certain functions, there's no requirement to implement them as individual services.
 
 **Enterprise Identity Provider** — Authenticates users and provides trusted identity, group, and role information.
 
@@ -120,17 +120,17 @@ Some practical possibilities are:
 
 1. Manual classification supplied by the document owner or reviewer.
 2. Rule-based classification using deterministic enterprise or domain rules.
-3. AI-assisted classification when the first two methods are not enough.
+3. AI-assisted classification when the first two methods aren't enough.
 
 Suggestions made by an AI model should be treated as recommendations only. So, for example, the model might indicate a section should be protected using POLICY-RISK, but this would have to be approved by appropriate processes.
 
-There may be little benefit, and considerable cost, in running an LLM against every chunk to attempt to classify it. I would apply such an approach selectively, subject to an appropriate evaluation gate and level of detail.
+There may be little benefit, and considerable cost, in running an LLM against every chunk to attempt to classify it. I'd apply such an approach selectively, subject to an appropriate evaluation gate and level of detail.
 
 ### 4.2. Evaluation gate and human review
 
-It's not sufficient to run a model once and decide that It's “good enough.” I would not enable an AI classifier just because a model can produce a confidence value. The model and prompt need initial evaluation, followed by continuous evaluation and monitoring throughout their lifecycle.
+It's not sufficient to run a model once and decide that it's “good enough.” I wouldn't enable an AI classifier just because a model can produce a confidence value. The model and prompt need initial evaluation, followed by continuous evaluation and monitoring throughout their lifecycle.
 
-I would reevaluate them when the relevant combination of the following changes:
+I'd reevaluate them when the relevant combination of the following changes:
 
 - document type or domain
 - supported language
@@ -140,11 +140,11 @@ I would reevaluate them when the relevant combination of the following changes:
 
 Evaluation should include a measure of both false allows and false denies. A false allow could result in unwanted disclosure, so this needs particular attention. Also monitor for model drift, changes to types of documents processed, addition of languages or subject matter areas, production failures, and changes to relevant policies.
 
-If at any time it appears the model is performing below an acceptable level, I would suspend or limit AI classification pending investigation. I don't want the system to proceed unchecked with a sub-standard model.
+If at any time it appears the model is performing below an acceptable level, I'd suspend or limit AI classification pending investigation. I don't want the system to proceed unchecked with a sub-standard model.
 
-If the AI model fails to meet acceptable levels, I would suppress this information and raise an appropriate operational alert. I don't want to assume the classification is correct.
+If the AI model fails to meet acceptable levels, I'd suppress this information and raise an appropriate operational alert. I don't want to assume the classification is correct.
 
-If any combination of the methods above produces conflicting or uncertain results, I would pass these to a process to resolve. Documents involving a high degree of risk could be held for manual review.
+If any combination of the methods above produces conflicting or uncertain results, I'd pass these to a process to resolve. If the conflict or uncertainty is high-risk, the affected document should go into Pending Review.
 
 A checkpoint would be persisted against the affected document only. All other jobs should continue. Once the document has been approved, amended, or denied, all subsequent processing can pick up from this point. Content which remains unapproved or denied should be quarantined and not indexed.
 
@@ -152,9 +152,9 @@ A checkpoint would be persisted against the affected document only. All other jo
 
 It's necessary to know the authorization boundary before chunking is finalized.
 
-A chunk should not contain content from two different access boundaries. Chunk overlap should respect the same boundary too. Otherwise, a user could obtain restricted information through an adjacent chunk or through an overlap created during splitting.
+A chunk shouldn't contain content from two different access boundaries. Chunk overlap should respect the same boundary too. Otherwise, a user could obtain restricted information through an adjacent chunk or through an overlap created during splitting.
 
-Embeddings should only be calculated after the appropriate authorization scope has been applied to each chunk.
+Embeddings should only be calculated after each chunk's authorization metadata has been reviewed and approved.
 
 ### 4.4. Ingestion flow
 
@@ -231,9 +231,9 @@ sequenceDiagram
 
 ## 5. Permission-Aware RAG Serving and Semantic Cache
 
-I would expect that an appropriate authorization scope would apply to any data returned to satisfy a query, right up to and including the response returned to the user. That is, data should only be retrieved that lies within the applicable authorization scope(s).
+I'd expect that an appropriate authorization scope would apply to any data returned to satisfy a query, right up to and including the response returned to the user. In other words, data should only be retrieved that lies within the applicable authorization scope(s).
 
-I would expect the following sequence:
+I'd expect the following sequence:
 
 1. The user is authenticated, typically via a token provided with the request. A corresponding identity context is established.
 2. Appropriate scopes are determined and returned to the Gateway as part of an effective authorization plan.
@@ -246,7 +246,7 @@ I would expect the following sequence:
 9. Reranking and context assembly are applied only to this authorized subset.
 10. The LLM receives only documents inside the appropriate scope.
 
-It is desirable to distinguish various error conditions, including lack of authentication, lack of appropriate authorization, empty authorization scope, and absence of documents within the appropriate scope. None of these conditions should result in an unrestricted search. That is, retrieval should fail closed if the authorization plan cannot be applied.
+It's desirable to distinguish various error conditions, including lack of authentication, lack of appropriate authorization, empty authorization scope, and absence of documents within the appropriate scope. None of these conditions should result in an unrestricted search. In other words, retrieval should fail closed if the authorization plan can't be applied.
 
 ### Runtime flow
 
@@ -330,28 +330,28 @@ sequenceDiagram
 
 ### Semantic cache controls
 
-Clearly it is insufficient merely to determine if there is a sufficiently close match to some previously- cached query. Additional information should be included as part of the key, for example:
+Clearly it's insufficient merely to determine if there's a sufficiently close match to some previously- cached query. Additional information should be included as part of the key, for example:
 
 - a "fingerprint" of the applicable authorization scope(s)
 - tenant, application
 - model, knowledge-base context
 - applicable policies and revision levels of documents
 
-A cache record should identify every source chunk used by the cached response, not only the citations displayed to the user. Where appropriate, access rights to each source chunk should be checked again at retrieval time.
+A cache record should identify every source chunk used by the cached response, not only the citations displayed to the user. On a cache hit, access rights to every source chunk should be checked again whenever the authorization or metadata freshness contract requires it.
 
-Time-to-live values and event-based invalidation may be helpful, but neither provides complete assurance. Documents may be updated, removed, or assigned to different scopes. A cached response could therefore contain incorrect or unauthorized information even though its time-to-live has not expired.
+Time-to-live values and event-based invalidation may be helpful, but neither provides complete assurance. Documents may be updated, removed, or assigned to different scopes. A cached response could therefore contain incorrect or unauthorized information even though its time-to-live hasn't expired.
 
 The same checks apply to previews, citations, and links included with a response.
 
-Responses returned to other users, even with identical scope fingerprints, should not normally be shared if they contain information specific to the original user.
+Responses returned to other users, even with identical scope fingerprints, shouldn't normally be shared if they contain information specific to the original user.
 
 ## 6. Enterprise Authorization Service — Baseline Without ABAC
 
-For the baseline, I would use verified user, group, and role identity, reusable access policies, deterministic allow and deny behavior, and mandatory search filters.
+For the baseline, I'd use verified user, group, and role identity, reusable access policies, deterministic allow and deny behavior, and mandatory search filters.
 
-ABAC is not required in this phase. The system does not evaluate domain-specific attributes such as department, clearance level, or network zone.
+ABAC isn't required in this phase. The system doesn't evaluate domain-specific attributes such as department, clearance level, or network zone.
 
-The Gateway can call a PDP directly in a simple deployment. I would still keep an Authorization Service when I need a product-independent API, a common response contract, audit handling, scope fingerprints, or a place for future attribute enrichment.
+The Gateway can call a PDP directly in a simple deployment. I'd still keep an Authorization Service when I need a product-independent API, a common response contract, audit handling, scope fingerprints, or a place for future attribute enrichment.
 
 ~~~mermaid
 flowchart LR
@@ -424,7 +424,7 @@ sequenceDiagram
 
 The baseline response must give the PEP enough information to enforce policy combinations, explicit chunk exclusions, tenant boundaries, and the mandatory VectorDB filter.
 
-I would not want the Authorization Service to invent new authorization rules after the PDP has made its decision. Its job is to validate, normalize, and deliver the decision in a form that can be safely enforced.
+I wouldn't want the Authorization Service to invent new authorization rules after the PDP has made its decision. Its job is to validate, normalize, and deliver the decision in a form that can be safely enforced.
 
 ## 7. Enterprise Authorization Service — ABAC Extension
 
@@ -434,11 +434,11 @@ In our money transfer scenario, we may wish to consider properties of the user (
 
 Clearly there are many situations where it would be desirable to use such attributes. On the other hand, I don't think there would be a desire to consider all possible properties of documents or other data as potential authorization attributes. It would be difficult and undesirable to allow an unbounded number of uncontrolled attributes.
 
-As discussed above, for each type of resource and action, I would want to specify all the attributes that may be relevant. I don't think it would be desirable to have a separate Attribute Contract Registry.
+As discussed above, for each type of resource and action, I'd want to specify all the attributes that may be relevant. I don't think it'd be desirable to have a separate Attribute Contract Registry.
 
 ### Attribute contract and configuration
 
-The Authorization Service needs to know which attributes are required for each resource kind and action. I would keep this information in its configuration and policy lifecycle. I don't think a separate Attribute Contract Registry is required here.
+The Authorization Service needs to know which attributes are required for each resource kind and action. I'd keep this information in its configuration and policy lifecycle. I don't think a separate Attribute Contract Registry is required here.
 
 **roles** — Type: Principal. Authoritative source: Enterprise IdP.
 
@@ -456,11 +456,11 @@ The Authorization Service needs to know which attributes are required for each r
 
 **policy_ids** — Type: Resource. Authoritative source: VectorDB metadata.
 
-These are illustrative examples. I would not treat them as a mandatory enterprise-wide attribute list.
+These are illustrative examples. I wouldn't treat them as a mandatory enterprise-wide attribute list.
 
-For every attribute, I would define its meaning, type, source, freshness rule, and missing-value behavior. If a required attribute is unavailable or cannot be verified, the condition must fail safely. The system must not remove the condition and return more data.
+For every attribute, I'd define its meaning, type, source, freshness rule, and missing-value behavior. If a required attribute is unavailable or can't be verified, the condition must fail safely. The system mustn't remove the condition and return more data.
 
-If a rule is added for another resource property, I would first extend and test the ingestion metadata schema before allowing the rule to be used.
+If a rule is added for another resource property, I'd first extend and test the ingestion metadata schema before allowing the rule to be used.
 
 ### Logical ABAC architecture
 
@@ -494,9 +494,9 @@ flowchart LR
 
 The PAP manages the policy lifecycle. The Authorization Service determines which attributes are required and calls the PIP. In this architecture, the PIP is the Policy Information Point: It's the attribute-provider or attribute-integration role that retrieves and verifies values from trusted sources such as HR, IAM, the IdP, or other enterprise systems. The PDP evaluates the supplied context and active policies.
 
-I would not expect the PDP to know how to fetch data from HR or IAM systems. The PIP, or a configured enrichment layer, performs that integration, usually under the orchestration of the Authorization Service. The application or Authorization Service may implement the PIP directly, or it may call a separate PIP component.
+I wouldn't expect the PDP to know how to fetch data from HR or IAM systems. The PIP, or a configured enrichment layer, performs that integration, usually under the orchestration of the Authorization Service. The application or Authorization Service may implement the PIP directly, or it may call a separate PIP component.
 
-Policy loading and refresh are separate lifecycle operations. At startup or after a policy update, the PDP loads a versioned policy bundle from GitHub, S3, or a dedicated database and prepares the active policy set in memory or a local cache. This is a cold-start or refresh process, whether the policy data is stored in S3, GitHub, or a database. It does not need to query the policy repository before every authorization request.
+Policy loading and refresh are separate lifecycle operations. At startup or after a policy update, the PDP loads a versioned policy bundle from GitHub, S3, or a dedicated database and prepares the active policy set in memory or a local cache. This is a cold-start or refresh process, whether the policy data is stored in S3, GitHub, or a database. It doesn't need to query the policy repository before every authorization request.
 
 ### ABAC authorization flow
 
@@ -583,7 +583,7 @@ sequenceDiagram
 
 ## 8. On-Demand Attribute Enrichment
 
-I would not ask an LLM to discover every possible attribute inside every document. The attributes to be considered should come from actual policy requirements.
+I wouldn't ask an LLM to discover every possible attribute inside every document. The attributes to be considered should come from actual policy requirements.
 
 I distinguish between:
 
@@ -602,11 +602,11 @@ For every attribute, the design should specify:
 
 The PIP, and any enrichment proxy, applies the mappings configured by the Authorization Service. It should return no more information than is needed for the current evaluation.
 
-An LLM could help extract or classify attributes when deterministic methods are not enough, but those results need the same evaluation and approval discipline as AI-assisted policy classification.
+An LLM could help extract or classify attributes when deterministic methods aren't enough, but those results need the same evaluation and approval discipline as AI-assisted policy classification.
 
 ## 9. Authorization Plans, Normalization, and Scope Fingerprints
 
-Most Authorization Services would return some kind of authorization plan describing which resources and conditions should be used for access. I would keep this distinct from any list of document IDs that may form part of the plan. Document IDs alone are not a safe retrieval plan.
+Most Authorization Services would return some kind of authorization plan describing which resources and conditions should be used for access. I'd keep this distinct from any list of document IDs that may form part of the plan. Document IDs alone aren't a safe retrieval plan.
 
 The RAG Serving API converts the authorization plan into mandatory VectorDB filters.
 
@@ -630,7 +630,7 @@ An authorization plan can represent:
 - An unconditional allow: only within the requested resource kind and mandatory tenant or application boundaries.
 - An evaluation error or unverified result: retrieval must fail closed.
 
-If the VectorDB cannot represent a condition correctly, the adapter must not silently drop that condition. Safe query-level filtering is an important requirement when selecting a VectorDB and authorization engine.
+If the VectorDB can't represent a condition correctly, the adapter mustn't silently drop that condition. Safe query-level filtering is an important requirement when selecting a VectorDB and authorization engine.
 
 ### Normalized authorization response
 
@@ -652,7 +652,7 @@ Different policy engines return different native outputs. It would be useful to 
 
 **Decision and correlation IDs** — Supports audit and traceability.
 
-Normalization reduces direct dependencies on a particular vendor’s output. It does not add query-planning capabilities that the selected product does not have. The translation must preserve the security meaning of the native result.
+Normalization reduces direct dependencies on a particular vendor’s output. It doesn't add query-planning capabilities that the selected product doesn't have. The translation must preserve the security meaning of the native result.
 
 ### Scope fingerprint
 
@@ -666,11 +666,11 @@ It may include:
 - policy, identity, and metadata revisions
 - tenant, application, resource kind, and action
 
-The fingerprint is only a summary of a trusted plan. It should not replace token verification, plan integrity checks, freshness checks, or source-chunk authorization.
+The fingerprint is only a summary of a trusted plan. It shouldn't replace token verification, plan integrity checks, freshness checks, or source-chunk authorization.
 
 ## 10. Policy and Permission Changes
 
-Clearly I would be reluctant to trigger full re-ingestion of all documents on every change to policies or other information affecting authorization. Changes to policies themselves are quite distinct from changes to documents.
+Clearly I'd be reluctant to trigger full re-ingestion of all documents on every change to policies or other information affecting authorization. Changes to policies themselves are quite distinct from changes to documents.
 
 **User, group, or role membership changes** — Recalculate authorization scope; embeddings normally don't change.
 
@@ -686,15 +686,15 @@ Clearly I would be reluctant to trigger full re-ingestion of all documents on ev
 
 **Chunk deletion** — Remove the chunk or immediately stop access to it, then clean up the index.
 
-Events could be published, for example, on Kafka or Redis Streams for policy changes, membership changes, attribute changes, reclassification, and chunk updates. However, event delivery can be delayed, duplicated, lost, or received out of order. Therefore, asynchronous invalidation is not an instant revocation guarantee.
+Events could be published, for example, on Kafka or Redis Streams for policy changes, membership changes, attribute changes, reclassification, and chunk updates. However, event delivery can be delayed, duplicated, lost, or received out of order. Therefore, asynchronous invalidation isn't an instant revocation guarantee.
 
-Appropriate version checking and defaulting to deny on error would continue to apply. Where appropriate, I would order publication of policy changes and corresponding invalidation of VectorDB entries to minimize any period where they were inconsistent.
+Appropriate version checking and defaulting to deny on error would continue to apply. For restrictive changes, I'd publish policy changes and invalidate the corresponding VectorDB entries in an order that avoids any unsafe window where they disagree.
 
 For me, the most important cache control is source validation. During a cache hit, the system should verify current access to every source chunk and check content and authorization revisions when required.
 
 ## 11. Suggested Implementation Phases
 
-I would approach implementation in the following stages. There will be variations depending on the existing identity, policy, data-store, and RAG capabilities around the enterprise.
+I'd approach implementation in the following stages. There will be variations depending on the existing identity, policy, data-store, and RAG capabilities around the enterprise.
 
 ### Phase 1 — Basic Functionality
 
@@ -707,7 +707,7 @@ I would approach implementation in the following stages. There will be variation
 - Mandatory pre-filtered retrieval
 - Authorization-aware semantic cache
 
-No ABAC needed here, although the system should of course be fail-safe, up-to-date, isolated per tenant, and check origins of data in the cache.
+No ABAC is needed here, although the system must of course be fail-safe, up-to-date, isolated per tenant, and check the origins of data in the cache from the beginning.
 
 ### Phase 2 — Robust Policies
 
@@ -727,7 +727,7 @@ No ABAC needed here, although the system should of course be fail-safe, up-to-da
 - Query-plan translation
 - Attribute freshness and lifecycle management
 
-GraphRAG authorization should be treated as a separate workstream. Entity, edge, traversal, and derived-summary authorization create additional problems that are not solved by chunk-level authorization alone.
+GraphRAG authorization should be treated as a separate workstream. Entity, edge, traversal, and derived-summary authorization create additional problems that aren't solved by chunk-level authorization alone.
 
 ## 12. Basic Acceptance Checklist
 
@@ -759,11 +759,11 @@ Some decisions still need to be made as development proceeds:
 5. How will semantic cache keys, dependency indexes, invalidation, and source revalidation work?
 6. In which business domains and document types is ABAC actually necessary?
 
-I would want to build a small proof of concept to inform these decisions, in addition to comparing product features.
+I'd want to build a small proof of concept to inform these decisions, in addition to comparing product features.
 
 ## 14. Further Reading
 
-Just a few useful resources to look at when developing this. Dont forget they are not a product recommendation or a benchmark.
+Just a few useful resources to look at when developing this. Don't forget they aren't a product recommendation or a benchmark.
 
 For RBAC/ABAC, PDP, PIP, and PEP integrations:
 
@@ -779,7 +779,7 @@ Obviously there are many factors to consider when selecting a product, including
 
 ## Closing Note
 
-I don't believe all RAG systems would benefit, or be required, to implement highly sophisticated authorization. Ideally authorization should be applied as early as possible, ideally when loading data and creating the cache. There are many ways data could leak if applied later, for example from surrounding chunks, the cache, references, or other context. I would want to build a simple set of rules to apply to data, and extend with ABAC only as necessary. At all stages of loading data, retrieving it, caching, returning to the user, authorization should be applied.
+I don't believe all RAG systems would benefit, or be required, to implement highly sophisticated authorization. Ideally authorization should be applied as early as possible, before chunks are indexed and before the semantic cache is introduced. There are many ways data could leak if applied later, for example from surrounding chunks, the cache, references, or other context. I'd want to build a simple set of rules to apply to data, and extend with ABAC only as necessary. At all stages of loading data, retrieving it, caching, and returning to the user, authorization should be applied.
 
 
 > Disclosure: While writing this article, I was assisted by AI, especially with English mistakes and some conceptual arguments.
