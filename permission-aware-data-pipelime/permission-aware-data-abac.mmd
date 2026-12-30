@@ -1,0 +1,72 @@
+sequenceDiagram
+    autonumber
+    participant G as AI Gateway / PEP
+    participant I as Trusted Attribute Sources / PIP
+    participant S as Policy Store / Cerbos Hub
+
+    box LightSteelBlue Cerbos PDP (Logical Internals)
+        participant A as Cerbos API
+        participant P as Policy Engine & Query Planner
+    end
+
+    participant L as Audit Sink (Local / Kafka / Hub)
+
+    Note over G,P: Extended architecture: RBAC + ABAC + Policy-Based Authorization.<br/>RAG retrieval uses PlanResources rather than per-chunk authorization checks.
+
+    rect rgb(226,238,255)
+        Note over S,P: 1. Policy Loading & Refresh (separate from request flow)
+        opt Startup or policy update
+            P->>S: Load or refresh policies and attribute schemas<br/>or receive a versioned policy bundle
+            S-->>P: Resource, role, principal and derived-role policies + schemas
+            P->>P: Prepare and cache active policy set
+        end
+        Note over S,P: Policy authoring and distribution can use GitOps or Cerbos Hub.<br/>Policies are not fetched from the repository for every query.
+    end
+
+    rect rgb(255,244,215)
+        Note over G,I: 2. Trusted Authorization Context (outside PDP)
+        G->>G: Resolve authenticated principal and roles
+        opt Required principal or environment attributes not already available
+            G->>I: Resolve policy-required attributes from authoritative sources
+            I-->>G: Verified principal / environment attributes
+        end
+        break Required context missing or unverified
+            G->>G: Fail closed. Do not perform unrestricted retrieval
+        end
+        Note over G,I: The PIP may be application logic or Cerbos Synapse.<br/>Cerbos PDP does not fetch enterprise attributes itself.
+    end
+
+    rect rgb(225,245,230)
+        Note over G,P: 3. PlanResources Request & Policy Evaluation
+        G->>A: PlanResources (action=view, resource kind=document_chunk,<br/>principal ID + roles + attributes, optional scope/version/context)
+        A->>A: Validate request and supplied context<br/>using configured schema enforcement where applicable
+        A->>P: Evaluate access plan against active policies
+        P->>P: Resolve applicable policy scope and version<br/>and evaluate principal policies, where applicable
+        P->>P: Resolve static and derived roles<br/>and evaluate resource rules with role-policy constraints
+        P->>P: Evaluate RBAC grants and ABAC conditions<br/>using known principal and context attributes
+        P->>P: Preserve unknown resource-attribute conditions<br/>as an authorization filter AST
+        Note over A,P: Apply configured policy precedence and default deny.<br/>Cerbos deny takes precedence within the same role.<br/>An allow from another role may win.<br/>Global exclusions must constrain every applicable allow path.
+        P-->>A: Authorization Plan (ALWAYS_ALLOWED / ALWAYS_DENIED / CONDITIONAL) or error
+        Note over A,P: Candidate chunk attributes are not fetched by the PDP.<br/>Unknown resource attributes are represented in the conditional plan.<br/>Required resource metadata is validated during ingestion.
+    end
+
+    rect rgb(239,229,252)
+        Note over A,L: 4. Audit Logging & Plan Response
+        opt Audit logging enabled
+            A->>L: Emit access / decision records<br/>(Call ID, policy context, evaluated inputs and plan result)
+        end
+        A-->>G: PlanResources Response or error<br/>+ Call ID and optional metadata when available
+    end
+
+    rect rgb(222,244,244)
+        Note over G,A: 5. Authorization Enforcement (outside PDP)
+        alt ALWAYS_DENIED or evaluation error
+            G->>G: Return empty scope and block retrieval
+        else CONDITIONAL
+            G->>G: Translate authorization AST into mandatory Qdrant filter
+            Note over G,A: If any required condition cannot be translated faithfully,<br/>fail closed instead of omitting the filter.
+        else ALWAYS_ALLOWED
+            G->>G: Allow the requested resource kind and action<br/>within mandatory application / tenant boundaries
+        end
+        Note over G,A: The Gateway / RAG PEP applies the resulting security filter.<br/>Cerbos does not execute VectorDB queries.
+    end

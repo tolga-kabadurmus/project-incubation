@@ -1,0 +1,24 @@
+flowchart LR
+    A[Policy Management UI] --> B[Policy Administration API / PAP]
+    B --> C[(Policy Store)]
+    C --- D[Policy Decision Point / PDP]
+
+    E[AI Gateway / PEP] <-->|Authorization Request / Access Plan| F[Authorization Service]
+    F <-->|Policy Evaluation| D
+
+    F -->|Resolve Required Attributes| G[(Attribute Contract Registry)]
+    F <-->|Attribute Enrichment| H[Policy Information Point / PIP]
+
+    H --> I[Enterprise IdP]
+    H --> J[HR System]
+    H --> K[Enterprise Data Sources]
+
+    classDef storage fill:#e8f0fe,stroke:#6484ba,color:#19365e
+    classDef engine fill:#e2f3e5,stroke:#689b72,color:#234b2c
+    classDef orchestration fill:#fff4d7,stroke:#c5a357,color:#594718
+    classDef source fill:#efe5fc,stroke:#9980bd,color:#48346b
+
+    class C,G storage
+    class B,D,H engine
+    class E,F orchestration
+    class I,J,K source

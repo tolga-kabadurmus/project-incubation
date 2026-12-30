@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    participant G as AI Gateway || RAG API / PEP
+    participant A as Authorization Service
+    participant C as Attribute Contract
+    participant I as Cerbos Synapse || In House / PIP
+    participant E as Enterprise Data Sources
+    participant P as Cerbos || OpenFGA / PDP
+    participant V as VectorDB
+
+    rect rgb(226,238,255)
+        G->>A: Request authorization plan for document_chunk
+        A->>C: Resolve required principal attributes
+        C-->>A: Required attributes and source mappings
+    end
+
+    rect rgb(255,244,215)
+        A->>I: Enrich principal context
+        I->>E: Fetch required attributes
+        E-->>I: Verified attribute values
+        I-->>A: Enriched principal context
+        Note over I,E: Collect principal attributes only.<br/>Resource attributes are already indexed in VectorDB.
+    end
+
+    rect rgb(225,245,230)
+        A->>P: PlanResources with enriched principal
+        P->>P: Evaluate RBAC and ABAC policies
+        P-->>A: Authorization Filter AST
+        A-->>G: Authorization plan
+    end
+
+    rect rgb(239,229,252)
+        G->>V: Vector search with mandatory authorization filter
+        V-->>G: Authorized chunks only
+    end

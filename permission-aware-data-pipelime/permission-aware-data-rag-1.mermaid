@@ -3,7 +3,7 @@ sequenceDiagram
     actor U as End User
     participant G as AI Gateway
     participant ID as Enterprise IdP
-    participant P as Authorization Service
+    participant P as Enterprise Authorization Service
     participant C as Semantic Cache
     participant R as RAG Serving API
     participant V as VectorDB
@@ -15,7 +15,7 @@ sequenceDiagram
         G->>ID: Validate identity and access token
         ID-->>G: Authenticated Identity Context
         G->>P: Resolve effective access permissions
-        P-->>G: Authorization Scope + Allowed Policy IDs<br/>+ Access Conditions + Policy Version
+        P-->>G: Authorization Scope + Allowed Policy IDs<br/>+ Access Conditions + Policy Version + ABAC
         break Authentication or authorization fails
             G-->>U: Access Denied
         end
