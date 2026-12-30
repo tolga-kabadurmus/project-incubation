@@ -1,35 +1,48 @@
 sequenceDiagram
     autonumber
-    participant G as AI Gateway || RAG API / PEP
+    participant G as Policy Enforcement Point / PEP
     participant A as Authorization Service
-    participant C as Attribute Contract
-    participant I as Cerbos Synapse || In House / PIP
+    participant C as Attribute Contract / Configuration
+    participant I as Policy Information Point / PIP
     participant E as Enterprise Data Sources
-    participant P as Cerbos || OpenFGA / PDP
+    participant P as Policy Decision Point / PDP
     participant V as VectorDB
 
     rect rgb(226,238,255)
-        G->>A: Request authorization plan for document_chunk
-        A->>C: Resolve required principal attributes
+        Note over G,C: 1. Attribute Requirement Resolution
+        G->>A: Request Authorization Plan<br/>(Principal + Resource Kind + Action)
+        A->>C: Resolve required principal and environment attributes
         C-->>A: Required attributes and source mappings
     end
 
     rect rgb(255,244,215)
-        A->>I: Enrich principal context
-        I->>E: Fetch required attributes
-        E-->>I: Verified attribute values
-        I-->>A: Enriched principal context
-        Note over I,E: Collect principal attributes only.<br/>Resource attributes are already indexed in VectorDB.
+        Note over A,E: 2. Attribute Enrichment
+        opt Required attributes not already available or current
+            A->>I: Enrich authorization context
+            I->>E: Fetch required attributes
+            E-->>I: Authoritative attribute values
+            I-->>A: Verified attribute context
+        end
+
+        break Required attributes missing or unverified
+            A-->>G: Authorization Failed (Fail Closed)
+        end
+
+        Note over I,E: Collect only required principal and environment attributes.<br/>Resource attributes are already indexed in VectorDB.
     end
 
     rect rgb(225,245,230)
-        A->>P: PlanResources with enriched principal
+        Note over A,P: 3. Policy Evaluation
+        A->>P: Evaluate authorization plan with enriched context
         P->>P: Evaluate RBAC and ABAC policies
-        P-->>A: Authorization Filter AST
-        A-->>G: Authorization plan
+        P-->>A: Authorization Plan
+        A-->>G: Effective Authorization Plan
     end
 
     rect rgb(239,229,252)
-        G->>V: Vector search with mandatory authorization filter
-        V-->>G: Authorized chunks only
+        Note over G,V: 4. Authorization Enforcement
+        G->>G: Translate and validate mandatory access control filter
+        G->>V: Filtered Vector Search
+        V-->>G: Authorized and Relevant Chunks
+        Note over G,V: Block retrieval if the plan is denied, invalid<br/>or cannot be translated faithfully.
     end

@@ -1,0 +1,93 @@
+sequenceDiagram
+    autonumber
+    participant G as AI Gateway / PEP
+
+    box LightSteelBlue Enterprise Authorization Service
+        participant A as Authorization API and Orchestrator
+        participant I as PIP (e.g. Cerbos Synapse)
+        participant P as Policy Decision Point / PDP
+        participant S as Policy Repository
+    end
+
+    participant E as Trusted Attribute Sources
+    participant L as Audit Sink
+    participant R as RAG Serving API / PEP
+
+    Note over G,S: Scope: RBAC + ABAC + Policy-Based Authorization + Explicit Deny.<br/>Components represent logical responsibilities, not separate microservices.
+
+    rect rgb(226,238,255)
+        Note over P,S: 1. Policy Loading and Refresh
+        opt Startup or policy update
+            P->>S: Load or refresh policies and attribute schemas<br/>or receive a versioned policy bundle
+            S-->>P: Active Policy Definitions and Schemas
+            P->>P: Prepare and cache active policy set
+        end
+        Note over P,S: Policy loading is independent of the authorization request path.<br/>Policies are not fetched from the repository for every request.
+    end
+
+    rect rgb(255,244,215)
+        Note over G,E: 2. Trusted Authorization Context and Attribute Enrichment
+        G->>A: Resolve Authorization Plan<br/>(Trusted Identity Context + Resource Kind + Action)
+        A->>A: Validate identity context and resolve required attributes
+
+        opt Required attributes not already available or current
+            A->>I: Enrich Principal and Environment Context
+            I->>E: Retrieve required attributes
+            E-->>I: Authoritative Attribute Values
+            I-->>A: Verified Attribute Context
+        end
+
+        break Required context missing or unverified
+            A-->>G: Authorization Failed (Fail Closed)
+        end
+
+        Note over A,I: Attribute requirements and source mappings<br/>are managed through Authorization Service configuration.
+        Note over I,E: Resource attributes remain in VectorDB metadata.<br/>Only principal and environment attributes are enriched.
+    end
+
+    rect rgb(225,245,230)
+        Note over A,P: 3. RBAC and ABAC Policy Evaluation
+        A->>P: Evaluate Authorization Plan<br/>(Principal + Roles + Attributes + Resource Kind + Action)
+
+        P->>P: Resolve applicable policy scope and version
+        P->>P: Resolve role inheritance and applicable grants
+        P->>P: Evaluate RBAC grants and ABAC conditions
+        P->>P: Apply configured policy conflict resolution<br/>and default deny
+        P->>P: Generate resource access conditions
+
+        Note over A,P: Individual chunk attributes are not fetched by the PDP.<br/>Resource-dependent conditions are preserved<br/>in the authorization plan.
+
+        P-->>A: Authorization Plan or Evaluation Error
+    end
+
+    rect rgb(239,229,252)
+        Note over A,L: 4. Authorization Decision and Audit Logging
+
+        A->>A: Normalize product-specific authorization result
+        Note over A: Convert PDP-specific outputs into a standardized<br/>authorization response contract to avoid vendor coupling.
+        A->>A: Generate Authorization Scope Fingerprint
+        Note over A: Generate a deterministic hash of effective permissions<br/>for authorization-aware semantic cache isolation<br/>and permission change detection.
+        A->>L: Record authorization decision and policy context
+
+        alt Authorization evaluation failed
+            A-->>G: Authorization Failed (Fail Closed)
+        else No effective access permissions
+            A-->>G: Empty Authorization Scope
+        else Effective access permissions available
+            A-->>G: Authorization Plan + Policy Version<br/>+ Scope Fingerprint + Decision ID
+        end
+    end
+
+    rect rgb(222,244,244)
+        Note over G,R: 5. Authorization Enforcement (Outside Authorization Service)
+
+        alt Authorization failed or scope is empty
+            G->>G: Block retrieval
+        else Valid Authorization Plan available
+            G->>R: Query + Trusted Authorization Plan
+            R->>R: Validate authorization context
+            R->>R: Translate authorization plan into<br/>mandatory VectorDB access control filter
+
+            Note over G,R: Fail closed if any authorization condition<br/>cannot be translated faithfully.<br/>Mandatory tenant boundaries must always be enforced.
+        end
+    end
