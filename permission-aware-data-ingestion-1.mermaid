@@ -1,0 +1,70 @@
+sequenceDiagram
+    autonumber
+    actor U as Document Owner / Reviewer
+    participant I as Ingestion Pipeline
+    participant M as Manual Classification
+    participant R as Rule-Based Classifier
+    participant A as AI-Assisted Classifier
+    participant P as Policy Resolution & Approval
+    participant V as VectorDB
+
+    rect rgb(226, 238, 255)
+        Note over U,M: 1. Document Onboarding & Parsing
+        opt Manual classification provided by document owner
+            U->>M: Assign access policies to sections or passages
+        end
+        U->>I: Submit document for ingestion
+        I->>I: Parse document and extract content sections
+    end
+
+    rect rgb(255, 244, 215)
+        Note over I,R: 2. Manual & Rule-Based Classification
+        I->>M: Retrieve existing manual policy assignments
+        M-->>I: Manual Classification Results (if available)
+        I->>R: Apply enterprise data classification rules
+        R-->>I: Rule-Based Classification Results
+    end
+
+    rect rgb(225, 245, 230)
+        Note over I,A: 3. AI-Assisted Classification & Evaluation Gate
+        opt Additional classification required
+            I->>A: Check evaluation status for document type<br/>and model/prompt version
+            alt Evaluation approved and acceptance criteria met
+                A->>A: Infer passage-level access policies using LLM
+                A-->>I: Policy Recommendations + Confidence Estimates
+            else Evaluation unavailable or below acceptance threshold
+                A-->>I: Skip AI classification and raise an alert
+            end
+        end
+        Note over I,A: AI-assisted classification is conditional.<br/>Unresolved policy assignments require review.<br/>LLM recommendations are not authoritative access decisions.
+    end
+
+    rect rgb(239, 229, 252)
+        Note over U,P: 4. Policy Resolution & Human-in-the-Loop Approval
+        I->>P: Submit classification results
+        P->>P: Resolve policy conflicts and assess uncertainty
+        alt Human review required
+            P-->>I: Suspend document processing
+            I->>I: Persist checkpoint (Pending Review)
+            P->>U: Request human review
+            Note over I,P: Only the affected document is suspended.<br/>Other ingestion jobs continue independently.
+            U-->>P: Approve / Modify / Reject
+            P-->>I: Final Policy Assignments + Approval Status
+            I->>I: Resume processing from checkpoint
+        else Automated policy resolution successful
+            P-->>I: Approved Access Policy Assignments
+        end
+    end
+
+    rect rgb(222, 244, 244)
+        Note over I,V: 5. Permission-Aware Chunking & Vector Indexing
+        alt Access policies approved
+            I->>I: Permission-Aware Chunking
+            Note over I,V: Chunk boundaries must respect access policy boundaries.<br/>Chunk overlap must not cross authorization boundaries.
+            I->>I: Generate embeddings
+            I->>V: Upsert Chunk + Embedding + Access Policy ID + Metadata
+            V-->>I: Indexing Completed
+        else Access policies rejected or unresolved
+            I->>I: Quarantine document without indexing
+        end
+    end

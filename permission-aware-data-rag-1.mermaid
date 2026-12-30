@@ -1,0 +1,76 @@
+sequenceDiagram
+    autonumber
+    actor U as End User
+    participant G as AI Gateway
+    participant ID as Enterprise IdP
+    participant P as Authorization Service
+    participant C as Semantic Cache
+    participant R as RAG Serving API
+    participant V as VectorDB
+    participant L as LLM
+
+    rect rgb(226, 238, 255)
+        Note over U,P: 1. Authentication & Authorization
+        U->>G: Query + Access Token
+        G->>ID: Validate identity and access token
+        ID-->>G: Authenticated Identity Context
+        G->>P: Resolve effective access permissions
+        P-->>G: Authorization Scope + Allowed Policy IDs<br/>+ Access Conditions + Policy Version
+        break Authentication or authorization fails
+            G-->>U: Access Denied
+        end
+    end
+
+    rect rgb(255, 244, 215)
+        Note over G,C: 2. Authorization-Aware Semantic Cache
+        G->>C: Semantic lookup within authorization scope
+        C-->>G: Cache Candidate or Cache Miss
+        opt Cache candidate found
+            G->>P: Validate source chunk permissions and policy versions
+            P-->>G: Cache Authorization Decision
+        end
+        break Authorized Cache Hit
+            G-->>U: Cached Response
+        end
+        Note over G,C: Cache miss or unauthorized cache candidate<br/>falls back to the RAG retrieval flow.
+    end
+
+    rect rgb(225, 245, 230)
+        Note over G,V: 3. Permission-Aware Retrieval
+        G->>R: Query + Trusted Authorization Context
+        Note over G,R: Authorization context must be integrity-protected and current.<br/>Reject invalid or unverified context.<br/>No redundant authorization service call is required.
+        R->>R: Build mandatory access control filter<br/>and generate query embedding
+        R->>V: Filtered Vector Search<br/>(Query Embedding + Mandatory Access Control Filter)
+        V-->>R: Authorized Candidate Chunks
+        Note over R,V: Apply access control within the search query.<br/>No separate chunk authorization lookup is required<br/>if policy consistency and freshness are guaranteed.
+        break No authorized and relevant context found
+            R-->>G: No Relevant Context Found
+            G-->>U: No Relevant Context Found
+        end
+    end
+
+    rect rgb(239, 229, 252)
+        Note over R,L: 4. RAG Response Generation
+        R->>R: Rerank candidates and assemble context
+        R->>L: Query + Authorized Context
+        L-->>R: Generated Response
+        R-->>G: Response + Context Chunk IDs + Policy Versions
+    end
+
+    rect rgb(252, 231, 231)
+        Note over G,P: 5. Optional Final Authorization Check
+        opt Strict Security Mode
+            Note over G,P: Mitigates permission revocation during inference.<br/>Previously streamed tokens cannot be recalled.
+            G->>P: Revalidate source chunk access permissions
+            P-->>G: Final Authorization Decision
+            break Access revoked or cannot be verified
+                G-->>U: Suppress Response
+            end
+        end
+    end
+
+    rect rgb(222, 244, 244)
+        Note over G,C: 6. Cache Population & Response Delivery
+        G->>C: Store response + Authorization Scope<br/>+ Source Chunk IDs + Policy Versions
+        G-->>U: Response and Authorized Citations
+    end
